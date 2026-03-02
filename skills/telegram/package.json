@@ -1,0 +1,36 @@
+{
+  "name": "agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "./scripts/install.sh",
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "send": "node ./scripts/send.mjs",
+    "send:file": "node ./scripts/send-file.mjs",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "tmux:start": "./scripts/tmux-start.sh",
+    "tmux:stop": "tmux kill-session -t agent-telegram",
+    "tmux:status": "tmux has-session -t agent-telegram && echo running || echo stopped",
+    "healthcheck": "./scripts/healthcheck.sh"
+  },
+  "service": {
+    "name": "agent-telegram",
+    "session": "agent-telegram",
+    "run": "npm run dev",
+    "workdir": ".",
+    "envFile": "../../.envrc",
+    "logFile": "../services/logs/services/agent-telegram.log",
+    "startOrder": 20
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.5.2",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}

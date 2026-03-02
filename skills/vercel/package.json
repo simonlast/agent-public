@@ -1,0 +1,9 @@
+{
+  "name": "vercel-skill",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "install:local": "./install.sh",
+    "healthcheck": "vercel whoami >/dev/null"
+  }
+}

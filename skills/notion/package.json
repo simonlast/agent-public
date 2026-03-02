@@ -1,0 +1,10 @@
+{
+  "name": "notion-skill",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "install:local": "./scripts/install.sh",
+    "notion:mcp": "./scripts/notion-mcp.sh",
+    "healthcheck": "./scripts/healthcheck.sh"
+  }
+}

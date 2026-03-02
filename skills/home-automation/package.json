@@ -1,0 +1,26 @@
+{
+  "name": "home-automation-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "./scripts/install.sh",
+    "homectl": "node ./scripts/homectl.mjs",
+    "tmux:start": "./scripts/tmux-start.sh",
+    "tmux:stop": "./scripts/tmux-stop.sh",
+    "tmux:status": "./scripts/tmux-status.sh",
+    "healthcheck": "./scripts/healthcheck.sh"
+  },
+  "service": {
+    "name": "agent-home-automation",
+    "session": "agent-home-automation",
+    "run": "./scripts/ha-daemon.sh",
+    "workdir": ".",
+    "envFile": "../../.envrc",
+    "logFile": "../services/logs/services/agent-home-automation.log",
+    "startOrder": 35
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

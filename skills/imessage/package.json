@@ -1,0 +1,14 @@
+{
+  "name": "imessage-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "./scripts/install.sh",
+    "imsg": "./bin/imsg",
+    "healthcheck": "./bin/imsg chats --limit 1 --json >/dev/null"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

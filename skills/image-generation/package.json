@@ -1,0 +1,14 @@
+{
+  "name": "image-generation-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "./scripts/install.sh",
+    "imggen": "node ./scripts/imggen.mjs",
+    "healthcheck": "node ./scripts/imggen.mjs --help >/dev/null"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

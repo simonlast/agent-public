@@ -1,0 +1,32 @@
+{
+  "name": "codex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "./scripts/install.sh",
+    "tmux:start": "./scripts/tmux-start.sh",
+    "tmux:stop": "tmux kill-session -t codex-app-server",
+    "tmux:status": "tmux has-session -t codex-app-server && echo running || echo stopped",
+    "bootstrap": "tsx src/bootstrap.ts",
+    "appctl": "tsx src/appctl.ts",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "healthcheck": "codex --version >/dev/null && npm run --silent appctl -- --help >/dev/null"
+  },
+  "service": {
+    "name": "codex-app-server",
+    "session": "codex-app-server",
+    "run": "codex app-server --listen ${CODEX_APP_SERVER_URL:-ws://127.0.0.1:4500}",
+    "workdir": "../..",
+    "envFile": "../../.envrc",
+    "logFile": "../services/logs/services/codex-app-server.log",
+    "startOrder": 10
+  },
+  "devDependencies": {
+    "@types/node": "^24.5.2",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "ws": "^8.18.3"
+  }
+}

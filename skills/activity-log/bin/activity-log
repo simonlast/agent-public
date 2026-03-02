@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LOG_DIR="$ROOT_DIR/logs"
+
+usage() {
+  cat <<'USAGE'
+usage:
+  activity-log "text to log"
+  echo "text to log" | activity-log
+USAGE
+}
+
+first="${1:-}"
+if [[ -z "$first" || "$first" == "-h" || "$first" == "--help" ]]; then
+  usage
+  exit 0
+fi
+
+if [[ -p /dev/stdin ]]; then
+  message="$(cat)"
+else
+  message="$*"
+fi
+
+if [[ -z "${message//[[:space:]]/}" ]]; then
+  echo "message is required" >&2
+  exit 1
+fi
+
+mkdir -p "$LOG_DIR"
+day_pt="$(TZ=America/Los_Angeles date +%F)"
+ts_pt="$(TZ=America/Los_Angeles date +'%Y-%m-%d %H:%M:%S %Z')"
+log_file="$LOG_DIR/$day_pt.md"
+
+echo "- $ts_pt $message" >> "$log_file"
+echo "$log_file"

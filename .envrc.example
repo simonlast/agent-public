@@ -1,0 +1,32 @@
+# Copy to .envrc and fill with your own values.
+
+export APP_PORT="8787"
+export TELEGRAM_BOT_TOKEN=""
+export TELEGRAM_CHAT_ID=""
+export TELEGRAM_POLL_TIMEOUT_SEC="30"
+export TELEGRAM_OFFSET_FILE=".telegram-offset"
+
+export CODEX_APP_SERVER_URL="ws://127.0.0.1:4500"
+export CODEX_MODEL="gpt-5.3-codex"
+export CODEX_THREAD_ID=""
+export CODEX_CWD=""
+export CODEX_MANAGER_THREAD_ID=""
+export CODEX_MANAGER_DIR=""
+
+export OPENAI_API_KEY=""
+
+export TELEGRAM_ALLOWED_CHAT_ID=""
+export TELEGRAM_ALLOWED_USER_ID=""
+export TELEGRAM_ALLOWED_THREAD_ID="none"
+export TELEGRAM_DOWNLOADS_DIR=""
+
+export HA_BASE_URL=""
+export HA_TOKEN=""
+export HA_LOGIN_USERNAME=""
+export HA_LOGIN_PASSWORD=""
+export HA_GOOGLE_CLOUD_PROJECT_ID=""
+export HA_GOOGLE_DEVICE_ACCESS_PROJECT_ID=""
+
+export AGENT_BROWSER_PROFILE=""
+
+export SUPABASE_PASSWORD=""

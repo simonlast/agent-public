@@ -1,0 +1,8 @@
+
+**/.venv/
+**/node_modules/
+.envrc
+/skills/image-generation/downloads/
+/skills/services/logs/
+/skills/telegram/downloads/
+skills/home-automation/.ha-config/

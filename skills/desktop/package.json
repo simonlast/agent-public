@@ -1,0 +1,8 @@
+{
+  "name": "desktop-skill",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "healthcheck": "peekaboo list apps --json >/dev/null"
+  }
+}

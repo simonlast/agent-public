@@ -1,0 +1,26 @@
+{
+  "name": "reminders-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "./scripts/install.sh",
+    "build": "./scripts/build.sh",
+    "reminders": "./bin/reminders",
+    "start": "./scripts/build.sh >/dev/null && ./bin/reminders watch --poll-sec 10 --state-file ./state/watch-state.json --forward true",
+    "smoke": "./scripts/smoke.sh",
+    "healthcheck": "./bin/reminders lists >/dev/null"
+  },
+  "service": {
+    "name": "agent-reminders",
+    "session": "agent-reminders",
+    "run": "npm run start",
+    "workdir": ".",
+    "envFile": "../../.envrc",
+    "logFile": "../services/logs/services/agent-reminders.log",
+    "startOrder": 30
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

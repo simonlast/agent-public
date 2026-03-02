@@ -1,0 +1,20 @@
+{
+  "name": "health-check-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:local": "echo 'health-check has no local install step'",
+    "start": "node ./scripts/run.mjs",
+    "run-once": "node ./scripts/run.mjs --once"
+  },
+  "service": {
+    "name": "agent-health-check",
+    "session": "agent-health-check",
+    "run": "npm run start",
+    "workdir": ".",
+    "envFile": "../../.envrc",
+    "logFile": "../services/logs/services/agent-health-check.log",
+    "startOrder": 40
+  }
+}
