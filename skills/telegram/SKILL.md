@@ -16,6 +16,7 @@ Keep Telegram integration minimal and reliable, and forward inbound human messag
 - `TELEGRAM_ALLOWED_THREAD_ID` (required; exact inbound topic thread match, or literal `none` for non-topic chats)
 - `TELEGRAM_TYPING_STATUS_ENABLED` (optional; default `true`; emit Telegram `typing` while manager thread is active)
 - `TELEGRAM_TYPING_INTERVAL_SEC` (optional; default `5`; `typing` refresh interval)
+- `CODEX_BUSY_MAX_AGE_SEC` (optional; default `900`; stale active turns older than this are treated as idle)
 - `TELEGRAM_DOWNLOADS_DIR` (where inbound non-voice files are saved; default `<repo-root>/skills/telegram/downloads`)
 - `OPENAI_API_KEY` (for voice-note transcription)
 - `OPENAI_TRANSCRIBE_MODEL` (default `gpt-4o-mini-transcribe`)

@@ -15,7 +15,7 @@ const usage = `usage:
 `;
 
 type JsonObj = Record<string, unknown>;
-type TurnLite = { id?: unknown; status?: unknown };
+type TurnLite = { id?: unknown; status?: unknown; startedAt?: unknown; updatedAt?: unknown };
 type TurnStatus = "queued" | "pending" | "inProgress" | "running";
 type ThreadRead = {
   turns?: unknown;
@@ -77,20 +77,46 @@ const activeStatuses = new Set<TurnStatus>(["queued", "pending", "inProgress", "
 const isActiveTurnStatus = (status: unknown): status is TurnStatus =>
   typeof status === "string" && activeStatuses.has(status as TurnStatus);
 
-const findActiveTurnId = async (client: CodexRuntimeClient, threadId: string): Promise<string | undefined> => {
-  const read = (await client.request<JsonObj>("thread/read", { threadId, includeTurns: true })) as ThreadRead;
+const toEpochSeconds = (value: unknown): number | undefined => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+};
+
+const getLatestTurn = (read: ThreadRead): TurnLite | undefined => {
   const rootTurns = toTurns(read.turns);
   const thread = read.thread;
   const threadTurns = toTurns(thread?.turns);
   const currentTurn = thread?.turn && typeof thread.turn === "object" ? (thread.turn as TurnLite) : undefined;
 
-  // Busy should reflect the current/latest turn only, not older stale inProgress turns in history.
-  const latestTurn =
-    currentTurn ??
+  // Prefer the persisted turn list. `thread.turn` may be absent or stale depending on runtime state.
+  return (
     (threadTurns.length > 0 ? threadTurns[threadTurns.length - 1] : undefined) ??
-    (rootTurns.length > 0 ? rootTurns[rootTurns.length - 1] : undefined);
+    (rootTurns.length > 0 ? rootTurns[rootTurns.length - 1] : undefined) ??
+    currentTurn
+  );
+};
 
-  if (latestTurn && typeof latestTurn.id === "string" && isActiveTurnStatus(latestTurn.status)) {
+const isFreshActiveTurn = (turn: TurnLite | undefined): boolean => {
+  if (!turn || !isActiveTurnStatus(turn.status)) return false;
+
+  const maxAgeSecRaw = Number.parseInt(process.env.CODEX_BUSY_MAX_AGE_SEC ?? "900", 10);
+  const maxAgeSec = Number.isFinite(maxAgeSecRaw) ? Math.max(1, maxAgeSecRaw) : 900;
+  const referenceSec = toEpochSeconds(turn.updatedAt) ?? toEpochSeconds(turn.startedAt);
+  if (referenceSec === undefined) return true;
+
+  const ageSec = Math.max(0, Math.floor(Date.now() / 1000 - referenceSec));
+  return ageSec <= maxAgeSec;
+};
+
+const findActiveTurnId = async (client: CodexRuntimeClient, threadId: string): Promise<string | undefined> => {
+  const read = (await client.request<JsonObj>("thread/read", { threadId, includeTurns: true })) as ThreadRead;
+  const latestTurn = getLatestTurn(read);
+
+  if (latestTurn && typeof latestTurn.id === "string" && isFreshActiveTurn(latestTurn)) {
     return latestTurn.id;
   }
 
@@ -103,16 +129,7 @@ const ensureThreadLoaded = async (client: CodexRuntimeClient, threadId: string):
 
 const isThreadBusy = async (client: CodexRuntimeClient, threadId: string): Promise<boolean> => {
   const read = (await client.request<JsonObj>("thread/read", { threadId, includeTurns: true })) as ThreadRead;
-  const rootTurns = toTurns(read.turns);
-  const thread = read.thread;
-  const threadTurns = toTurns(thread?.turns);
-  const currentTurn = thread?.turn && typeof thread.turn === "object" ? (thread.turn as TurnLite) : undefined;
-  const latestTurn =
-    currentTurn ??
-    (threadTurns.length > 0 ? threadTurns[threadTurns.length - 1] : undefined) ??
-    (rootTurns.length > 0 ? rootTurns[rootTurns.length - 1] : undefined);
-
-  return Boolean(latestTurn && isActiveTurnStatus(latestTurn.status));
+  return isFreshActiveTurn(getLatestTurn(read));
 };
 
 const wsUrl = (await readEnvrcValue("CODEX_APP_SERVER_URL")) || process.env.CODEX_APP_SERVER_URL || "ws://127.0.0.1:4500";

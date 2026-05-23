@@ -13,6 +13,7 @@ export CODEX_THREAD_ID=""
 export CODEX_CWD="/absolute/path/to/this/repo"
 export CODEX_MANAGER_THREAD_ID=""
 export CODEX_MANAGER_DIR="/absolute/path/to/this/repo/skills/codex"
+export CODEX_BUSY_MAX_AGE_SEC="900"
 
 export OPENAI_API_KEY=""
 
