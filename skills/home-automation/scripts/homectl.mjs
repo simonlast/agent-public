@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { copyFile, mkdir } from "node:fs/promises";
+import { basename, dirname, resolve } from "node:path";
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -42,9 +44,38 @@ const request = async (method, path, body) => {
 
 const celsiusFromFahrenheit = (fahrenheit) => (fahrenheit - 32) * (5 / 9);
 const roundToTenth = (value) => Math.round(value * 10) / 10;
+const delay = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+const withinTolerance = (actual, expected, tolerance = 0.15) =>
+  Number.isFinite(actual) && Number.isFinite(expected) && Math.abs(actual - expected) <= tolerance;
+
+const getClimateState = async (entityId) =>
+  request("GET", `/api/states/${encodeURIComponent(entityId)}`);
+
+const verifyClimateTarget = async (entityId, expectedTemperature, attempts = 6, waitMs = 1000) => {
+  let lastState = null;
+  for (let i = 0; i < attempts; i += 1) {
+    lastState = await getClimateState(entityId);
+    const currentTarget = Number(lastState?.attributes?.temperature);
+    if (withinTolerance(currentTarget, expectedTemperature)) {
+      return { ok: true, state: lastState };
+    }
+    if (i < attempts - 1) await delay(waitMs);
+  }
+  return { ok: false, state: lastState };
+};
+
+const reloadNestConfigEntry = async () => {
+  const entries = await request("GET", "/api/config/config_entries/entry");
+  const nestEntry = Array.isArray(entries) ? entries.find((entry) => entry?.domain === "nest") : null;
+  const entryId = nestEntry?.entry_id;
+  if (!entryId) return false;
+  await request("POST", "/api/services/homeassistant/reload_config_entry", { entry_id: entryId });
+  await delay(3000);
+  return true;
+};
 
 const normalizeClimateTemperature = async (entityId, requestedTemperature) => {
-  const state = await request("GET", `/api/states/${encodeURIComponent(entityId)}`);
+  const state = await getClimateState(entityId);
   const minTemp = Number(state?.attributes?.min_temp);
   const maxTemp = Number(state?.attributes?.max_temp);
 
@@ -131,11 +162,42 @@ try {
     const temperature = Number.parseFloat(tempRaw);
     if (!Number.isFinite(temperature)) throw new Error(`invalid temperature: ${tempRaw}`);
     const normalizedTemperature = await normalizeClimateTemperature(entity, temperature);
+    const beforeState = await getClimateState(entity);
     const result = await request("POST", "/api/services/climate/set_temperature", {
       entity_id: entity,
       temperature: normalizedTemperature
     });
-    print(result);
+
+    let verification = await verifyClimateTarget(entity, normalizedTemperature);
+    let recoveredByNestReload = false;
+    if (!verification.ok) {
+      const reloaded = await reloadNestConfigEntry();
+      if (reloaded) {
+        recoveredByNestReload = true;
+        await request("POST", "/api/services/climate/set_temperature", {
+          entity_id: entity,
+          temperature: normalizedTemperature
+        });
+        verification = await verifyClimateTarget(entity, normalizedTemperature);
+      }
+    }
+
+    if (!verification.ok) {
+      const afterTemp = Number(verification.state?.attributes?.temperature);
+      throw new Error(
+        `climate-set did not apply for ${entity}: expected ${normalizedTemperature}, actual ${Number.isFinite(afterTemp) ? afterTemp : "unknown"}`
+      );
+    }
+
+    print({
+      service_result: result,
+      entity_id: entity,
+      requested_temperature: temperature,
+      applied_temperature: normalizedTemperature,
+      before_temperature: Number(beforeState?.attributes?.temperature),
+      after_temperature: Number(verification.state?.attributes?.temperature),
+      recovered_by_nest_reload: recoveredByNestReload
+    });
     process.exit(0);
   }
 
@@ -175,11 +237,50 @@ try {
     const entity = getArg("--entity");
     const path = getArg("--path");
     if (!entity || !path) throw new Error("camera-snapshot requires --entity and --path");
-    const result = await request("POST", "/api/services/camera/snapshot", {
+    const requestedPath = resolve(path);
+    let result;
+    let usedFallbackPath = null;
+    let primaryError = null;
+    try {
+      result = await request("POST", "/api/services/camera/snapshot", {
+        entity_id: entity,
+        filename: requestedPath
+      });
+    } catch (error) {
+      primaryError = error instanceof Error ? error.message : String(error);
+    }
+
+    if (!result) {
+      const fallbackPath = resolve(
+        process.cwd(),
+        ".ha-config",
+        "snapshots",
+        `${Date.now()}-${basename(requestedPath)}`
+      );
+      await mkdir(dirname(fallbackPath), { recursive: true });
+      try {
+        await request("POST", "/api/services/camera/snapshot", {
+          entity_id: entity,
+          filename: fallbackPath
+        });
+      } catch (fallbackError) {
+        const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+        throw new Error(
+          `camera-snapshot failed for requested path and fallback path; requested_error=${primaryError ?? "none"} fallback_error=${fallbackMessage}`
+        );
+      }
+      await mkdir(dirname(requestedPath), { recursive: true });
+      await copyFile(fallbackPath, requestedPath);
+      usedFallbackPath = fallbackPath;
+      result = [];
+    }
+
+    print({
+      service_result: result,
       entity_id: entity,
-      filename: path
+      requested_path: requestedPath,
+      used_fallback_path: usedFallbackPath
     });
-    print(result);
     process.exit(0);
   }
 

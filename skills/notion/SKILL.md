@@ -19,7 +19,7 @@ Use Notion through the hosted Notion MCP server, but only via local `mcp-cli` co
 # install CLI once
 curl -fsSL https://raw.githubusercontent.com/philschmid/mcp-cli/main/install.sh | bash
 
-cd $REPO_ROOT/skills/notion
+cd <repo-root>/skills/notion
 npm run install:local
 ```
 
@@ -31,7 +31,7 @@ This skill ships with:
 
 ## Commands
 ```bash
-cd $REPO_ROOT/skills/notion
+cd <repo-root>/skills/notion
 
 # pass-through mcp-cli with config prewired
 npm run notion:mcp -- --help
@@ -53,5 +53,6 @@ npm run notion:mcp -- call notionApi search '{"query":"roadmap"}'
 
 ## Notes
 - This skill intentionally does not use direct Notion REST tokens.
+- For `notion-create-pages`, pass `parent` at the top-level tool args (not inside each `pages[]` item).
 - If OAuth fails in headless mode, complete authorization through Notion app settings:
   - `Settings` -> `Connections` -> `Notion MCP`, then reconnect your client.

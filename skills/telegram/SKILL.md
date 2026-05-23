@@ -16,7 +16,7 @@ Keep Telegram integration minimal and reliable, and forward inbound human messag
 - `TELEGRAM_ALLOWED_THREAD_ID` (required; exact inbound topic thread match, or literal `none` for non-topic chats)
 - `TELEGRAM_TYPING_STATUS_ENABLED` (optional; default `true`; emit Telegram `typing` while manager thread is active)
 - `TELEGRAM_TYPING_INTERVAL_SEC` (optional; default `5`; `typing` refresh interval)
-- `TELEGRAM_DOWNLOADS_DIR` (where inbound non-voice files are saved; default `$REPO_ROOT/skills/telegram/downloads`)
+- `TELEGRAM_DOWNLOADS_DIR` (where inbound non-voice files are saved; default `<repo-root>/skills/telegram/downloads`)
 - `OPENAI_API_KEY` (for voice-note transcription)
 - `OPENAI_TRANSCRIBE_MODEL` (default `gpt-4o-mini-transcribe`)
 - `CODEX_MANAGER_THREAD_ID` (set by `skills/codex`; legacy fallback `CODEX_THREAD_ID`)
@@ -44,10 +44,10 @@ Keep Telegram integration minimal and reliable, and forward inbound human messag
 
 ## Commands
 ```bash
-cd $REPO_ROOT/skills/codex
+cd <repo-root>/skills/codex
 npm run tmux:start
 
-cd $REPO_ROOT/skills/telegram
+cd <repo-root>/skills/telegram
 npm run install:local
 npm run tmux:start
 npm run send -- "hello from telegram skill"

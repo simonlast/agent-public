@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "healthcheck": "peekaboo list apps --json >/dev/null"
+    "healthcheck": "sh -c 'usecomputer display list --json >/dev/null && usecomputer screenshot /tmp/usecomputer-healthcheck.png --json >/dev/null'"
   }
 }

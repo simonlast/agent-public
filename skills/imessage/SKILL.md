@@ -26,7 +26,7 @@ For history/watch reads, macOS also requires:
 
 ## Commands
 ```bash
-cd $REPO_ROOT/skills/imessage
+cd <repo-root>/skills/imessage
 npm run install:local
 
 # list chats

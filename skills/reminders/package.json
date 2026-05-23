@@ -3,13 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "config": {
+    "defaultList": "Agent",
+    "watchList": "Agent"
+  },
   "scripts": {
     "install:local": "./scripts/install.sh",
     "build": "./scripts/build.sh",
-    "reminders": "./bin/reminders",
-    "start": "./scripts/build.sh >/dev/null && ./bin/reminders watch --poll-sec 10 --state-file ./state/watch-state.json --forward true",
+    "reminders": "REMINDERS_DEFAULT_LIST=\"$npm_package_config_defaultList\" REMINDERS_WATCH_LIST=\"$npm_package_config_watchList\" ./bin/reminders",
+    "start": "./scripts/build.sh >/dev/null && REMINDERS_DEFAULT_LIST=\"$npm_package_config_defaultList\" REMINDERS_WATCH_LIST=\"$npm_package_config_watchList\" ./bin/reminders watch --list \"$npm_package_config_watchList\" --poll-sec 10 --state-file ./state/watch-state.json --forward true",
     "smoke": "./scripts/smoke.sh",
-    "healthcheck": "./bin/reminders lists >/dev/null"
+    "healthcheck": "REMINDERS_DEFAULT_LIST=\"$npm_package_config_defaultList\" REMINDERS_WATCH_LIST=\"$npm_package_config_watchList\" ./bin/reminders list --list \"$npm_package_config_watchList\" --limit 1 >/dev/null"
   },
   "service": {
     "name": "agent-reminders",

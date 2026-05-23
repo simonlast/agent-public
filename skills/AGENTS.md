@@ -1,6 +1,6 @@
 # Skills
 
-`skills/` contains reusable capability modules for Ricky.
+`skills/` contains reusable capability modules for Agent.
 
 Pattern:
 - Each skill lives in its own directory under `skills/`.

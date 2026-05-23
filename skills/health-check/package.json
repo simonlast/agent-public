@@ -6,7 +6,8 @@
   "scripts": {
     "install:local": "echo 'health-check has no local install step'",
     "start": "node ./scripts/run.mjs",
-    "run-once": "node ./scripts/run.mjs --once"
+    "run-once": "node ./scripts/run.mjs --once",
+    "silence": "node ./scripts/silence.mjs"
   },
   "service": {
     "name": "agent-health-check",

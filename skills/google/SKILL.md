@@ -18,10 +18,10 @@ brew install steipete/tap/gogcli
 ```bash
 # 1) Store OAuth Desktop client credentials
 gog auth credentials set ~/Downloads/client_secret_xxx.json
-
+#
 # 2) Authorize account with broad access
 gog auth add you@example.com --services all --manual
-
+#
 # 3) Verify auth
 gog auth list --check
 ```
@@ -42,7 +42,7 @@ For each thread, summarize: sender, subject, timestamp, and snippet.
 gog --account you@example.com --json gmail thread get THREAD_ID
 ```
 
-Use when user asks for details/history on one conversation.
+Use for full history in a conversation.
 
 ## Calendar Checks
 ```bash

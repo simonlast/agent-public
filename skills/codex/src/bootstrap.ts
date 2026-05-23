@@ -3,7 +3,7 @@ import { CodexRuntimeClient } from "./client.js";
 import { upsertEnvExport } from "./env.js";
 
 const wsUrl = process.env.CODEX_APP_SERVER_URL ?? "ws://127.0.0.1:4500";
-const existingThreadId = process.env.CODEX_MANAGER_THREAD_ID;
+const bootstrapPrompt = process.env.CODEX_MANAGER_BOOTSTRAP_MESSAGE ?? "Manager bootstrap smoke: reply READY only.";
 
 const connectWithRetry = async (): Promise<CodexRuntimeClient> => {
   let lastError: unknown;
@@ -23,18 +23,8 @@ const connectWithRetry = async (): Promise<CodexRuntimeClient> => {
 const client = await connectWithRetry();
 
 try {
-  let threadId = "";
-
-  if (existingThreadId) {
-    try {
-      threadId = await client.resumeThread(existingThreadId);
-    } catch {
-      threadId = await client.startThread();
-    }
-  } else {
-    threadId = await client.startThread();
-  }
-
+  const threadId = await client.startThread();
+  await client.startTurn(threadId, bootstrapPrompt);
   await upsertEnvExport("CODEX_MANAGER_THREAD_ID", threadId);
   console.log(`codex thread ready: ${threadId}`);
 } finally {

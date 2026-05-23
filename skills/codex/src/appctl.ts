@@ -7,7 +7,7 @@ const usage = `usage:
   npm run appctl -- send --thread-id ID --message "..."      # sub-agent
   npm run appctl -- interrupt --thread-id ID                  # sub-agent
   npm run appctl -- send-to-manager --message "..."          # manager
-  npm run appctl -- manager-busy                             # manager state
+  npm run appctl -- manager-busy [--thread-id ID]            # manager state
   npm run appctl -- set-default --thread-id ID                # recovery only
   npm run appctl -- list-threads
   npm run appctl -- list-loaded
@@ -112,19 +112,7 @@ const isThreadBusy = async (client: CodexRuntimeClient, threadId: string): Promi
     (threadTurns.length > 0 ? threadTurns[threadTurns.length - 1] : undefined) ??
     (rootTurns.length > 0 ? rootTurns[rootTurns.length - 1] : undefined);
 
-  const maxAgeSecRaw = Number.parseInt(process.env.CODEX_BUSY_MAX_AGE_SEC ?? "20", 10);
-  const maxAgeSec = Number.isFinite(maxAgeSecRaw) ? Math.max(1, maxAgeSecRaw) : 20;
-
-  const updatedAt =
-    typeof thread?.updatedAt === "number"
-      ? thread.updatedAt
-      : typeof thread?.updatedAt === "string"
-        ? Number.parseFloat(thread.updatedAt)
-        : Number.NaN;
-  const ageSec = Number.isFinite(updatedAt) ? Math.max(0, Math.floor(Date.now() / 1000 - updatedAt)) : Number.POSITIVE_INFINITY;
-  const recentEnough = ageSec <= maxAgeSec;
-
-  return Boolean(latestTurn && isActiveTurnStatus(latestTurn.status) && recentEnough);
+  return Boolean(latestTurn && isActiveTurnStatus(latestTurn.status));
 };
 
 const wsUrl = (await readEnvrcValue("CODEX_APP_SERVER_URL")) || process.env.CODEX_APP_SERVER_URL || "ws://127.0.0.1:4500";
@@ -206,9 +194,10 @@ try {
   }
 
   if (command === "manager-busy") {
-    if (!managerThreadId) throw new Error("CODEX_MANAGER_THREAD_ID is not set");
-    const busy = await isThreadBusy(client, managerThreadId);
-    console.log(JSON.stringify({ threadId: managerThreadId, busy }, null, 2));
+    const threadId = getArg("--thread-id") ?? managerThreadId;
+    if (!threadId) throw new Error("CODEX_MANAGER_THREAD_ID is not set");
+    const busy = await isThreadBusy(client, threadId);
+    console.log(JSON.stringify({ threadId, busy }, null, 2));
     process.exit(0);
   }
 

@@ -7,7 +7,7 @@ description: Run and control the local Codex App Server with one manager thread 
 
 ## Commands
 ```bash
-cd $REPO_ROOT/skills/codex
+cd <repo-root>/skills/codex
 npm run install:local
 npm run tmux:start
 npm run appctl -- create-thread --message "Initial sub-agent task"
@@ -27,4 +27,4 @@ npm run appctl -- set-default --thread-id <THREAD_ID>
 - `send-to-manager` sends a message to the manager thread.
 - `manager-busy` reports whether the manager thread currently has an active non-terminal turn.
 - `set-default` is recovery-only. Use it only when manager thread mapping is broken.
-- Model is fixed to `gpt-5.3-codex`.
+- Default model comes from `CODEX_MODEL` and default reasoning effort comes from `CODEX_MODEL_REASONING_EFFORT`.

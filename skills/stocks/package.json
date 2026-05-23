@@ -1,0 +1,25 @@
+{
+  "name": "stocks-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "list": "node ./scripts/alerts.mjs list",
+    "add": "node ./scripts/alerts.mjs add",
+    "remove": "node ./scripts/alerts.mjs remove",
+    "clear": "node ./scripts/alerts.mjs clear",
+    "check": "node ./scripts/check.mjs",
+    "check:dry": "node ./scripts/check.mjs --dry-run",
+    "start": "node ./scripts/watch.mjs",
+    "healthcheck": "node ./scripts/check.mjs --healthcheck"
+  },
+  "service": {
+    "name": "agent-stocks",
+    "session": "agent-stocks",
+    "run": "npm run start",
+    "workdir": ".",
+    "envFile": "../../.envrc",
+    "logFile": "../services/logs/services/agent-stocks.log",
+    "startOrder": 80
+  }
+}

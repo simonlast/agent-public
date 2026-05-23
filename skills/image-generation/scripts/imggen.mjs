@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const DEFAULT_MODEL = "gpt-image-1.5";
 const DEFAULT_SIZE = "1024x1024";
 const DEFAULT_QUALITY = "auto";
-const DEFAULT_OUTPUT_DIR = resolve(process.cwd(), "downloads/generated-images");
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_OUTPUT_DIR = resolve(__dirname, "../downloads/generated-images");
 
 const args = process.argv.slice(2);
 

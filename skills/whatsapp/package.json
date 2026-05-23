@@ -1,0 +1,10 @@
+{
+  "name": "whatsapp-skill",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "healthcheck": "wacli doctor --json >/dev/null",
+    "auth": "wacli auth",
+    "sync": "wacli sync --follow"
+  }
+}

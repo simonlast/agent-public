@@ -10,7 +10,7 @@ Use Supabase CLI directly for account/project operations and local dev workflows
 
 ## Install
 ```bash
-cd $REPO_ROOT/skills/supabase
+cd <repo-root>/skills/supabase
 ./install.sh
 ```
 

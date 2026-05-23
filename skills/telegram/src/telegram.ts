@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { request } from "node:https";
 
 type Update = {
   update_id: number;
@@ -76,27 +77,62 @@ export class Telegram {
   }
 
   async downloadFile(filePath: string): Promise<Uint8Array> {
-    const res = await fetch(`https://api.telegram.org/file/bot${this.token}/${filePath}`);
-    if (!res.ok) {
-      throw new Error(`download file HTTP ${res.status}`);
-    }
-    return new Uint8Array(await res.arrayBuffer());
+    const body = await httpsRequest(
+      new URL(`https://api.telegram.org/file/bot${this.token}/${filePath}`),
+      "GET"
+    );
+    return new Uint8Array(body);
   }
 
   private async call<T>(method: string, body: Record<string, unknown>): Promise<T> {
-    const res = await fetch(`${this.baseUrl}/${method}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body)
-    });
-
-    if (!res.ok) throw new Error(`${method} HTTP ${res.status}`);
-
-    const json = (await res.json()) as ApiResponse<T>;
+    const raw = await httpsRequest(new URL(`${this.baseUrl}/${method}`), "POST", body);
+    const json = JSON.parse(raw.toString("utf8")) as ApiResponse<T>;
     if (!json.ok) throw new Error(json.description ?? `${method} failed`);
     return json.result;
   }
 }
+
+const httpsRequest = (
+  url: URL,
+  method: "GET" | "POST",
+  body?: Record<string, unknown>
+): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : Buffer.from(JSON.stringify(body));
+    const req = request(
+      {
+        method,
+        hostname: url.hostname,
+        path: `${url.pathname}${url.search}`,
+        port: url.port ? Number(url.port) : 443,
+        family: 4,
+        timeout: 35_000,
+        headers:
+          payload === undefined
+            ? undefined
+            : {
+                "content-type": "application/json",
+                "content-length": String(payload.length)
+              }
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+        res.on("end", () => {
+          const responseBody = Buffer.concat(chunks);
+          if (res.statusCode === undefined || res.statusCode < 200 || res.statusCode >= 300) {
+            reject(new Error(`telegram HTTP ${res.statusCode ?? "unknown"}`));
+            return;
+          }
+          resolve(responseBody);
+        });
+      }
+    );
+    req.on("timeout", () => req.destroy(new Error("telegram request timed out")));
+    req.on("error", reject);
+    if (payload !== undefined) req.write(payload);
+    req.end();
+  });
 
 export const loadOffset = async (file: string): Promise<number> => {
   try {

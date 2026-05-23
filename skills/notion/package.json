@@ -5,6 +5,6 @@
   "scripts": {
     "install:local": "./scripts/install.sh",
     "notion:mcp": "./scripts/notion-mcp.sh",
-    "healthcheck": "./scripts/healthcheck.sh"
+    "healthcheck": "node ./scripts/healthcheck.mjs"
   }
 }

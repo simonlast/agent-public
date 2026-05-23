@@ -16,7 +16,7 @@ Current recommended model in docs: `gpt-image-1.5`.
 
 ## Setup
 ```bash
-cd $REPO_ROOT/skills/image-generation
+cd <repo-root>/skills/image-generation
 npm run install:local
 ```
 
@@ -25,7 +25,7 @@ npm run install:local
 
 ## Commands
 ```bash
-cd $REPO_ROOT/skills/image-generation
+cd <repo-root>/skills/image-generation
 
 # Basic
 npm run imggen -- --prompt "A cinematic sunrise over Maui with calm ocean water"
@@ -38,7 +38,7 @@ npm run imggen -- --prompt "A modern living room with warm natural light" --mode
 ```
 
 ## Notes
-- Output defaults to: `$REPO_ROOT/skills/image-generation/downloads/generated-images/`
+- Output defaults to: `<repo-root>/skills/image-generation/downloads/generated-images/`
 - Default model: `gpt-image-1.5`
 - Default size: `1024x1024`
 - Default quality: `auto`

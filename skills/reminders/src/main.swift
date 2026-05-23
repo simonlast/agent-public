@@ -43,6 +43,8 @@ struct DeleteResponse: Codable {
 struct WatchState: Codable {
   var reminders: [String: ReminderItem]
   var due_fired: [String: String]
+  var watch_scope: String?
+  var due_replay_primed: Bool?
 }
 
 let isoFormatter: ISO8601DateFormatter = {
@@ -115,6 +117,16 @@ func parseBool(_ value: String?) -> Bool? {
   case "": return nil
   default: return nil
   }
+}
+
+func defaultListName() -> String? {
+  let value = ProcessInfo.processInfo.environment["REMINDERS_DEFAULT_LIST"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+  return (value?.isEmpty == false) ? value : nil
+}
+
+func watchListName() -> String? {
+  let value = ProcessInfo.processInfo.environment["REMINDERS_WATCH_LIST"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+  return (value?.isEmpty == false) ? value : nil
 }
 
 func required(_ args: [String: String], _ key: String) throws -> String {
@@ -336,11 +348,12 @@ func shellQuote(_ value: String) -> String {
 func sendToManager(_ xml: String) -> Bool {
   let defaultCodexDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     .appendingPathComponent("../codex")
-    .standardized.path
+    .standardizedFileURL
+    .path
   let codexDir = ProcessInfo.processInfo.environment["CODEX_MANAGER_DIR"] ?? defaultCodexDir
   let proc = Process()
   proc.executableURL = URL(fileURLWithPath: "/bin/bash")
-  proc.arguments = ["-lc", "cd \(shellQuote(codexDir)) && npm run --silent appctl -- send-to-manager --message \(shellQuote(xml))"]
+  proc.arguments = ["-lc", "cd \(shellQuote(codexDir)) && npm run --silent appctl -- send-to-manager --message \(shellQuote(xml)) >/dev/null 2>&1"]
   do {
     try proc.run()
     proc.waitUntilExit()
@@ -352,9 +365,9 @@ func sendToManager(_ xml: String) -> Bool {
 
 func loadState(_ path: String) -> WatchState {
   guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
-    return WatchState(reminders: [:], due_fired: [:])
+    return WatchState(reminders: [:], due_fired: [:], watch_scope: nil, due_replay_primed: nil)
   }
-  return (try? JSONDecoder().decode(WatchState.self, from: data)) ?? WatchState(reminders: [:], due_fired: [:])
+  return (try? JSONDecoder().decode(WatchState.self, from: data)) ?? WatchState(reminders: [:], due_fired: [:], watch_scope: nil, due_replay_primed: nil)
 }
 
 func saveState(_ state: WatchState, path: String) {
@@ -382,85 +395,153 @@ func dueXML(item: ReminderItem, overdueBySec: Int) -> String {
   return "<reminder_payload><reminder_due reminder_id=\"\(escapeXML(item.reminder_id))\" list_id=\"\(escapeXML(item.list_id))\" list_name=\"\(escapeXML(item.list_name))\" title=\"\(escapeXML(item.title))\" due_at=\"\(escapeXML(due))\" overdue_by_sec=\"\(overdueBySec)\" /></reminder_payload>"
 }
 
+func pruneDueFired(_ dueFired: [String: String], currentMap: [String: ReminderItem]) -> [String: String] {
+  var kept: [String: String] = [:]
+  let now = Date()
+  for (id, item) in currentMap {
+    guard !item.completed, let dueAt = item.due_at else { continue }
+    guard let dueDate = parseISODate(dueAt), dueDate <= now else { continue }
+    let key = "\(id)|\(dueAt)"
+    if let firedAt = dueFired[key],
+       let firedDate = parseISODate(firedAt),
+       firedDate >= dueDate {
+      kept[key] = firedAt
+    }
+  }
+  return kept
+}
+
 func runWatch(store: EKEventStore, args: [String: String]) throws {
   let pollSec = Int(args["--poll-sec"] ?? "10") ?? 10
   let statePath = args["--state-file"] ?? FileManager.default.currentDirectoryPath + "/state/watch-state.json"
   let forward = parseBool(args["--forward"]) ?? true
+  let listValue = args["--list"] ?? watchListName()
+  let watchCalendars: [EKCalendar]? = try {
+    guard let listValue, !listValue.isEmpty else { return nil }
+    guard let list = findList(store, value: listValue) else {
+      throw AppError.message("watch list not found: \(listValue)")
+    }
+    return [list]
+  }()
 
   var state = loadState(statePath)
   var baselinePrimed = !state.reminders.isEmpty
-  print("[reminders] watch started pollSec=\(pollSec) state=\(statePath) forward=\(forward)")
+  var dueReplayPrimed = state.due_replay_primed ?? !(state.reminders.isEmpty == false && state.due_fired.isEmpty)
+  let watchScope = listValue ?? "all"
+  if state.watch_scope != watchScope {
+    state = WatchState(reminders: [:], due_fired: [:], watch_scope: watchScope, due_replay_primed: nil)
+    saveState(state, path: statePath)
+  }
+  print("[reminders] watch started pollSec=\(pollSec) state=\(statePath) forward=\(forward) list=\(watchScope)")
 
   while true {
-    do {
-      let reminders = try fetchReminders(store, calendars: nil)
-      var currentMap: [String: ReminderItem] = [:]
-      for reminder in reminders {
-        let item = toReminderItem(reminder)
-        currentMap[item.reminder_id] = item
-      }
+    autoreleasepool {
+      do {
+        let reminders = try fetchReminders(store, calendars: watchCalendars)
+        var currentMap: [String: ReminderItem] = [:]
+        for reminder in reminders {
+          let item = toReminderItem(reminder)
+          currentMap[item.reminder_id] = item
+        }
 
-      if !baselinePrimed {
-        // Prime local state on first run to avoid flooding manager with historical
-        // "created" events for existing reminders.
-        state.reminders = currentMap
-        for (_, item) in currentMap {
-          if let dueAt = item.due_at, !item.completed {
-            state.due_fired["\(item.reminder_id)|\(dueAt)"] = toISO(Date()) ?? ""
+        if !baselinePrimed {
+          // Prime local state on first run to avoid flooding manager with historical
+          // "created" events for existing reminders.
+          state.reminders = currentMap
+          state.watch_scope = watchScope
+          let now = Date()
+          for (_, item) in currentMap {
+            if let dueAt = item.due_at,
+               let dueDate = parseISODate(dueAt),
+               !item.completed,
+               dueDate <= now {
+              state.due_fired["\(item.reminder_id)|\(dueAt)"] = toISO(now) ?? ""
+            }
+          }
+          state.due_fired = pruneDueFired(state.due_fired, currentMap: currentMap)
+          state.watch_scope = watchScope
+          state.due_replay_primed = true
+          saveState(state, path: statePath)
+          baselinePrimed = true
+          dueReplayPrimed = true
+          print("[reminders] baseline primed with \(currentMap.count) reminders")
+          Thread.sleep(forTimeInterval: TimeInterval(max(pollSec, 1)))
+          return
+        }
+
+        if !dueReplayPrimed {
+          // Older state files can contain reminder snapshots without due_fired keys.
+          // Seed due_fired once to avoid replaying a large historical overdue backlog.
+          let now = Date()
+          var seeded = 0
+          for (_, item) in currentMap {
+            if let dueAt = item.due_at,
+               let dueDate = parseISODate(dueAt),
+               !item.completed,
+               dueDate <= now {
+              state.due_fired["\(item.reminder_id)|\(dueAt)"] = toISO(now) ?? ""
+              seeded += 1
+            }
+          }
+          state.due_fired = pruneDueFired(state.due_fired, currentMap: currentMap)
+          state.due_replay_primed = true
+          saveState(state, path: statePath)
+          dueReplayPrimed = true
+          print("[reminders] due replay primed with \(seeded) overdue reminders")
+        }
+
+        let prev = state.reminders
+        let now = Date()
+        var dueEventsThisPoll = 0
+        let maxDueEventsPerPoll = 100
+
+        for (id, item) in currentMap {
+          if let old = prev[id] {
+            if old.completed == false && item.completed == true {
+              let xml = eventXML(type: "completed", item: item)
+              if forward { _ = sendToManager(xml) }
+              print("[reminders] event completed id=\(id)")
+            } else if old != item {
+              let xml = eventXML(type: "updated", item: item)
+              if forward { _ = sendToManager(xml) }
+              print("[reminders] event updated id=\(id)")
+            }
+          } else {
+            let xml = eventXML(type: "created", item: item)
+            if forward { _ = sendToManager(xml) }
+            print("[reminders] event created id=\(id)")
+          }
+
+          if let dueAt = item.due_at,
+             let dueDate = parseISODate(dueAt),
+             !item.completed,
+             dueDate <= now {
+            let dueKey = "\(id)|\(dueAt)"
+            if state.due_fired[dueKey] == nil && dueEventsThisPoll < maxDueEventsPerPoll {
+              let overdue = Int(now.timeIntervalSince(dueDate))
+              let xml = dueXML(item: item, overdueBySec: overdue)
+              if forward { _ = sendToManager(xml) }
+              state.due_fired[dueKey] = toISO(now) ?? ""
+              dueEventsThisPoll += 1
+              print("[reminders] event due id=\(id)")
+            }
           }
         }
-        saveState(state, path: statePath)
-        baselinePrimed = true
-        print("[reminders] baseline primed with \(currentMap.count) reminders")
-        Thread.sleep(forTimeInterval: TimeInterval(max(pollSec, 1)))
-        continue
-      }
 
-      let prev = state.reminders
-      let now = Date()
-
-      for (id, item) in currentMap {
-        if let old = prev[id] {
-          if old.completed == false && item.completed == true {
-            let xml = eventXML(type: "completed", item: item)
-            if forward { _ = sendToManager(xml) }
-            print("[reminders] event completed id=\(id)")
-          } else if old != item {
-            let xml = eventXML(type: "updated", item: item)
-            if forward { _ = sendToManager(xml) }
-            print("[reminders] event updated id=\(id)")
-          }
-        } else {
-          let xml = eventXML(type: "created", item: item)
+        for (id, old) in prev where currentMap[id] == nil {
+          let xml = eventXML(type: "deleted", item: old)
           if forward { _ = sendToManager(xml) }
-          print("[reminders] event created id=\(id)")
+          print("[reminders] event deleted id=\(id)")
         }
 
-        if let dueAt = item.due_at,
-           let dueDate = parseISODate(dueAt),
-           !item.completed,
-           dueDate <= now {
-          let dueKey = "\(id)|\(dueAt)"
-          if state.due_fired[dueKey] == nil {
-            let overdue = Int(now.timeIntervalSince(dueDate))
-            let xml = dueXML(item: item, overdueBySec: overdue)
-            if forward { _ = sendToManager(xml) }
-            state.due_fired[dueKey] = toISO(now) ?? ""
-            print("[reminders] event due id=\(id)")
-          }
-        }
+        state.reminders = currentMap
+        state.watch_scope = watchScope
+        state.due_replay_primed = true
+        state.due_fired = pruneDueFired(state.due_fired, currentMap: currentMap)
+        saveState(state, path: statePath)
+      } catch {
+        fputs("[reminders] watch loop error: \(error)\n", stderr)
       }
-
-      for (id, old) in prev where currentMap[id] == nil {
-        let xml = eventXML(type: "deleted", item: old)
-        if forward { _ = sendToManager(xml) }
-        print("[reminders] event deleted id=\(id)")
-      }
-
-      state.reminders = currentMap
-      saveState(state, path: statePath)
-    } catch {
-      fputs("[reminders] watch loop error: \(error)\n", stderr)
     }
 
     Thread.sleep(forTimeInterval: TimeInterval(max(pollSec, 1)))
@@ -511,7 +592,10 @@ func run() throws {
     try printJSON(ListResponse(items: slice, next_cursor: next < filtered.count ? encodeCursor(next) : ""))
 
   case "create":
-    let listValue = try required(args, "--list")
+    let listValue = args["--list"] ?? defaultListName() ?? ""
+    if listValue.isEmpty {
+      throw AppError.message("create requires --list or REMINDERS_DEFAULT_LIST")
+    }
     let title = try required(args, "--title")
     let notes = args["--notes"]
     let due = args["--due"]

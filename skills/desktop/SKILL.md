@@ -1,9 +1,9 @@
 ---
 name: desktop
-description: Use Peekaboo for desktop screenshots and UI automation on macOS.
+description: Use usecomputer for desktop screenshots and UI automation on macOS and Linux.
 ---
 
-# Desktop (Peekaboo)
+# Desktop (usecomputer)
 
 ## Rule
 This skill is documentation-only.
@@ -11,29 +11,62 @@ This skill is documentation-only.
 - No local wrapper code.
 
 ## Goal
-Use Peekaboo directly for desktop interaction (screenshots, clicks, typing, key actions).
+Use `usecomputer` directly for desktop interaction:
+- screenshots
+- clicks and cursor movement
+- typing and key presses
+- scroll and drag
+- display/window inspection
+- clipboard access
 
 ## Screenshot Artifacts
 - Do not save screenshots in the repo tree unless explicitly required as a deliverable.
-- Default capture path is a temp directory, e.g. `/tmp/ricky-desktop/`.
+- Default capture path is a temp directory, e.g. `/tmp/agent-desktop/`.
 - After extracting needed facts, delete temporary screenshots.
 - If a screenshot must be retained, explicitly confirm and place it in a skill-local path intentionally.
 
 ## Install
 ```bash
-brew install steipete/tap/peekaboo
+npm i -g usecomputer
 ```
 
 ## Basic Verification
 ```bash
-peekaboo --help
-peekaboo --version
+usecomputer --help
+usecomputer display list --json
+usecomputer screenshot /tmp/agent-desktop/smoke.png --json
 ```
 
 ## Usage Pattern
-1. Capture/inspect desktop state via Peekaboo.
-2. Execute direct actions (click/type/key/scroll) via Peekaboo.
-3. Keep outputs concise and prefer JSON/brief output modes when available.
+1. Capture desktop state with `usecomputer screenshot ... --json`.
+2. When acting from screenshot coordinates, always reuse the exact `coordMap` returned by that screenshot command.
+3. Execute direct actions with `usecomputer click`, `hover`, `type`, `press`, `scroll`, or `drag`.
+4. Prefer JSON output modes when available so downstream automation stays deterministic.
+5. Wrap ad-hoc commands with a timeout guard to avoid stuck workers:
+```bash
+timeout 20s usecomputer screenshot /tmp/agent-desktop/current.png --json
+```
+
+## Coordinate Discipline
+- Never click from guessed screen coordinates when a fresh screenshot is available.
+- For screenshot-derived clicks, pass the exact `--coord-map` value from the same screenshot:
+```bash
+usecomputer screenshot /tmp/agent-desktop/current.png --json
+usecomputer click -x 400 -y 220 --coord-map "0,0,1920,1080,1568,882"
+```
+- Use `usecomputer debug-point` before risky clicks when verifying coordinate mapping.
+
+## Common Commands
+```bash
+usecomputer screenshot /tmp/agent-desktop/current.png --json
+usecomputer click -x 400 -y 220 --coord-map "..."
+usecomputer type --stdin
+usecomputer press cmd+l
+usecomputer scroll down 800
+usecomputer window list --json
+usecomputer clipboard get
+usecomputer clipboard set "text"
+```
 
 ## macOS Permissions
 Grant required permissions to terminal/agent context as prompted:
@@ -41,6 +74,7 @@ Grant required permissions to terminal/agent context as prompted:
 - Screen Recording
 
 ## Notes
-- Use Peekaboo as the single backend for desktop automation.
-- Do not add fallback backends in this skill.
-- If Peekaboo state is flaky, verify with deterministic window targeting before concluding UI state.
+- Use `usecomputer` as the single backend for desktop automation in this skill.
+- Do not add fallback desktop backends here unless the skill is explicitly redesigned.
+- If state looks wrong, verify with a fresh screenshot plus `display list` or `window list`.
+- On this host, `usecomputer` is installed globally and verified working.

@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEFAULT_CODEX_DIR="$(cd "$SCRIPT_DIR/../../codex" && pwd)"
-
 usage() {
   cat <<'EOF'
 usage:
@@ -104,6 +101,9 @@ send_crash_alert() {
   local when_utc
   local host
   local text
+  local script_dir
+  local alert_script
+  local result
 
   when_utc="$(date -u +'%Y-%m-%d %H:%M:%SZ')"
   host="$(hostname)"
@@ -115,25 +115,18 @@ Exit code: $exit_code
 Restart count: $restart_count
 Action: restarting automatically"
 
-  if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || -z "${TELEGRAM_CHAT_ID:-}" ]]; then
-    echo "[watchdog] telegram env missing, cannot alert"
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  alert_script="$script_dir/telegram-alert.mjs"
+  if [[ ! -f "$alert_script" ]]; then
+    echo "[watchdog] telegram alert script missing: $alert_script"
     return 0
   fi
 
-  local api_url
-  api_url="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
-
-  if [[ "${TELEGRAM_ALLOWED_THREAD_ID:-none}" != "none" ]]; then
-    curl -fsS -X POST "$api_url" \
-      --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-      --data-urlencode "message_thread_id=${TELEGRAM_ALLOWED_THREAD_ID}" \
-      --data-urlencode "text=${text}" >/dev/null \
-      && echo "[watchdog] crash alert sent"
+  result="$(node "$alert_script" --text "$text" 2>/dev/null || true)"
+  if [[ "$result" == sent* ]]; then
+    echo "[watchdog] crash alert sent"
   else
-    curl -fsS -X POST "$api_url" \
-      --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-      --data-urlencode "text=${text}" >/dev/null \
-      && echo "[watchdog] crash alert sent"
+    echo "[watchdog] crash alert queued"
   fi
 }
 
@@ -152,7 +145,11 @@ send_manager_crash_alert() {
 
   when_utc="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
   host="$(hostname)"
-  codex_dir="${CODEX_MANAGER_DIR:-$DEFAULT_CODEX_DIR}"
+  local script_dir
+  local repo_root
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  repo_root="$(cd "$script_dir/../../.." && pwd)"
+  codex_dir="${CODEX_MANAGER_DIR:-$repo_root/skills/codex}"
   if [[ ! -d "$codex_dir" ]]; then
     echo "[watchdog] codex dir missing, cannot send manager alert: $codex_dir"
     return 0

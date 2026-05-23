@@ -6,7 +6,7 @@
   "scripts": {
     "install:local": "./scripts/install.sh",
     "imsg": "./bin/imsg",
-    "healthcheck": "./bin/imsg chats --limit 1 --json >/dev/null"
+    "healthcheck": "sh -c 'out=$(./bin/imsg chats --limit 1 --json 2>&1) || { printf \"%s\\n\" \"$out\" >&2; exit 1; }'"
   },
   "engines": {
     "node": ">=20"

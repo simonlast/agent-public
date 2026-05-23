@@ -17,7 +17,7 @@ if [[ -z "$LIST_ID" || "$LIST_ID" == "null" ]]; then
 fi
 
 STAMP="$(date +%s)"
-TITLE="REMINDERS_SMOKE_TEST_${STAMP}"
+TITLE="AGENT_REMINDERS_SMOKE_TEST_${STAMP}"
 UPDATED_TITLE="${TITLE}_UPDATED"
 
 CREATE_JSON="$($BIN create --list "$LIST_ID" --title "$TITLE" --notes "smoke create" --due "" --rrule "")"

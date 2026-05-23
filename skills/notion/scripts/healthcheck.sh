@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 # to return a structured "Tool not found" response.
 out="$(./scripts/notion-mcp.sh call-tool notionApi:__healthcheck_probe__ --args '{}' 2>&1 || true)"
 
-if printf '%s' "$out" | rg -q "Tool .*not found"; then
+if printf '%s' "$out" | grep -Eq "Tool .*not found"; then
   echo "notion mcp healthcheck ok"
   exit 0
 fi

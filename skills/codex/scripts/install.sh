@@ -38,6 +38,8 @@ ensure_var() {
 
 ensure_var "CODEX_APP_SERVER_URL" "ws://127.0.0.1:4500"
 ensure_var "CODEX_CWD" "$REPO_ROOT"
+ensure_var "CODEX_MODEL" "gpt-5.5"
+ensure_var "CODEX_MODEL_REASONING_EFFORT" "high"
 ensure_var "CODEX_MANAGER_THREAD_ID" ""
 
 echo "install complete"
